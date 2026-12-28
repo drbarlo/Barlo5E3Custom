@@ -5,26 +5,23 @@
 #include <algorithm>
 
 /**
- * Dr. Barlo 5E3 Custom v1.0 - Algorithmic 1957 Tweed Deluxe (5E3) + Big-Iron 5881/5E7 Mode + Split-Routed GE-7 & 666 Hz Shelf
+ * Dr. Barlo 5E3 Custom v1.1 - Algorithmic 1957-59 Tweed Deluxe (5E3) + Big-Iron 5881/5E7 Mode + Split-Routed GE-7 & 666 Hz Shelf
  *
- * Pure white-box algorithmic modeling (NO cabinet IR - designed to feed GENOME / external IRs):
- *   1. 4-Input Tweed Patching:
- *        - INPUT: HI (0 dB, 18 kHz) / LO (-6 dB, 13.5 kHz warmer loading)
- *        - CHANNEL: BRIGHT / INST / JUMPED (patches both V1a & V1b in parallel!)
- *   2. V1 Preamp (12AY7 / 12AX7) + Interactive Dual-Volume 5E3 Mixing Network:
- *        - Both INST VOL and BRIGHT VOL physically load each other via the classic 5E3 passive mixer.
- *        - Turning up the unused channel's volume thickens the mids and shifts loading/gain!
- *   3. Classic 5E3 Passive Tone (1-12, 12 = NO-LOAD Direct Bypass) -> V2a Recovery Stage.
- *   4. Cathodyne (Split-Load) Phase Inverter (V2b):
- *        - Zero Global NFB, 100% Local NFB.
- *        - Asymmetric plate vs cathode output impedance when driven hard -> authentic 5E3 chewy bass & tearing breakup.
- *   5. Switchable Push-Pull Power Stage & Paper-Layer Output Transformer:
- *        - 6V6GT + 5E3 OT: Matched RCA Clear-Glass 6V6GT + ClassicTone 5E3 paper-wound OT (~12-15W iron core).
- *        - 5881 + 5E7 OT:  USA Tung-Sol 5881 beam tetrodes + ClassicTone/Heyboer 5E7 paper-wound OT (~26-30W big iron).
- *   6. 3-Way Rectifier (5Y3GT / GZ34 / SS) + Live B+ SAG Meter.
- *   7. Independent Split-Routed EQ Blocks:
- *        - 7-Band ZDF Parallel Gyrator GE-7 (PRE / POST / OFF)
- *        - 666 Hz Complementary Butterworth Split Shelf <666 / 666> (PRE / POST / OFF)
+ * v1.1 Circuit Accuracy Upgrade:
+ *   - Authentic 1957-59 5E3 Nodal Volume Mixer (Exact Thevenin Solver + True 10% Vintage Log Pot Taper):
+ *       V1a and V1b plates feed the WIPERS of the 1M audio volume pots; the top lugs tie directly together.
+ *       Result:
+ *         * Vol 1.5-3.0 (unused low): Sparkling, dynamic Tweed clean.
+ *         * Vol 4.5-6.5 (unused low): Early muscular bark & punch.
+ *         * Vol 7.5-12  (unused low): Full 4x12-crushing Tweed Deluxe roar.
+ *         * Unused channel turned HIGH (10-12): ~28-38 kOhm plate impedance shunts the shared node ->
+ *           authentic voltage-divider drop into the famous, compressed "interactive 5E3 clean"!
+ *         * JUMPED mode: both V1a & V1b drive the exact same nodal network in parallel.
+ *   - Cathodyne (Split-Load) Phase Inverter (Zero Global NFB, 100% Local NFB).
+ *   - Switchable Push-Pull Power Stage & Paper-Layer Output Transformer:
+ *       * 6V6GT + 5E3 OT: Matched RCA Clear-Glass 6V6GT + ClassicTone 5E3 paper-wound OT.
+ *       * 5881 + 5E7 OT:  USA Tung-Sol 5881 + ClassicTone/Heyboer 5E7 paper-wound big-iron OT.
+ *   - 3-Way Rectifier (5Y3GT / GZ34 / SS) + Live B+ SAG Meter + Split-Routed GE-7 & 666 Hz Shelf.
  */
 
 class Tweed5E3OnePoleF
@@ -35,7 +32,7 @@ public:
     inline float processLP (float x, float fc, float fs) noexcept
     {
         constexpr float kPi = 3.14159265358979323846f;
-        const float clampedFc = std::min (fc, fs * 0.45f);
+        const float clampedFc = std::min (std::max (fc, 10.0f), fs * 0.45f);
         const float g = std::tan (kPi * clampedFc / fs);
         const float v = (x - z) * (g / (1.0f + g));
         const float y = v + z;
@@ -98,7 +95,7 @@ static inline float triodeSat (float u, float cPos, float cNeg) noexcept
     return cNeg * (un / std::sqrt (1.0f + un * un));
 }
 
-// Matched RCA Clear-Glass 6V6GT: warm woody tweed sag with slightly crisper top-end definition
+// Matched RCA Clear-Glass 6V6GT: warm woody tweed sag with crisp top-end definition
 static inline float rca6v6Sat (float u, float cPos, float cNeg) noexcept
 {
     if (u >= 0.0f)
@@ -139,22 +136,22 @@ public:
 
     inline float process (float x, float gain, float hpFc, float lpFc) noexcept
     {
-        constexpr float kGridThresh = 0.65f;
+        constexpr float kGridThresh = 0.62f;
         float xGrid = x;
         float gCur = 0.0f;
         if (x > kGridThresh)
         {
             const float over = x - kGridThresh;
-            xGrid = kGridThresh + 0.52f * (over / (1.0f + over / 0.52f));
+            xGrid = kGridThresh + 0.50f * (over / (1.0f + over / 0.50f));
             gCur = over;
         }
 
         const float coeff = (gCur > biasEnv) ? atkCoeff : relCoeff;
         biasEnv += coeff * (gCur - biasEnv);
-        const float biasShift = 0.24f * std::tanh (biasEnv * 1.15f);
+        const float biasShift = 0.25f * std::tanh (biasEnv * 1.15f);
 
         const float u = (xGrid - biasShift) * gain;
-        float y = -Tweed5E3Math::triodeSat (u, 1.85f, 2.35f);
+        float y = -Tweed5E3Math::triodeSat (u, 1.95f, 2.50f);
         y = dcHp.processHP (y, hpFc, fs);
         y = millerLp.processLP (y, lpFc, fs);
         return y;
@@ -197,17 +194,17 @@ public:
         const float absIn = std::abs (input);
         const float coeff = (absIn > gridEnv) ? gridAtk : gridRel;
         gridEnv += coeff * (absIn - gridEnv);
-        const float biasShift = 0.14f * std::tanh (gridEnv * 0.95f);
+        const float biasShift = 0.16f * std::tanh (gridEnv * 0.95f);
 
         // Plate output (inverted, higher output impedance -> softer top-end & earlier asymmetric compression)
-        const float uP = -(input - biasShift) * 1.12f;
-        float p = Tweed5E3Math::triodeSat (uP, 1.38f, 1.62f);
+        const float uP = -(input - biasShift) * 1.20f;
+        float p = Tweed5E3Math::triodeSat (uP, 1.42f, 1.68f);
         p = plateLp.processLP (p, 11800.0f, fs);
         p = hpPlate.processHP (p, 38.0f, fs);
 
         // Cathode output (non-inverted, lower output impedance -> firmer, slightly wider swing)
-        const float uC = (input - biasShift * 0.85f) * 1.06f;
-        float c = Tweed5E3Math::triodeSat (uC, 1.56f, 1.48f);
+        const float uC = (input - biasShift * 0.85f) * 1.14f;
+        float c = Tweed5E3Math::triodeSat (uC, 1.62f, 1.54f);
         c = hpCathode.processHP (c, 38.0f, fs);
 
         outPlate   = p;
@@ -255,7 +252,7 @@ public:
     // rectMode: 0 = 5Y3GT (soft vintage sag), 1 = GZ34 (tight punchy sag), 2 = SS (stiff rail)
     inline float process (float drivePlate, float driveCathode, bool is5881BigIron, int rectMode) noexcept
     {
-        const float driveScale = is5881BigIron ? 3.25f : 3.95f;
+        const float driveScale = is5881BigIron ? 3.55f : 4.35f;
         const float uP = drivePlate   * driveScale;
         const float uC = driveCathode * driveScale;
 
@@ -263,7 +260,7 @@ public:
         const float currentSum = std::max (0.0f, uP) + std::max (0.0f, uC);
         const float bCoeff = (currentSum > cathodeBiasEnv) ? biasAtk : biasRel;
         cathodeBiasEnv += bCoeff * (currentSum - cathodeBiasEnv);
-        const float kBias = (is5881BigIron ? 0.24f : 0.32f) * std::tanh (cathodeBiasEnv * 0.72f);
+        const float kBias = (is5881BigIron ? 0.25f : 0.34f) * std::tanh (cathodeBiasEnv * 0.72f);
 
         // Rectifier dynamics: 5Y3GT (soft/spongy) vs GZ34 (punchy/fast) vs SS (stiff)
         float sagAtkMs = 16.0f;
@@ -284,25 +281,25 @@ public:
         float iC = 0.0f;
         if (is5881BigIron)
         {
-            iP = Tweed5E3Math::ts5881Sat (uP - kBias, 1.04f * bPlus, 1.44f * bPlus);
-            iC = Tweed5E3Math::ts5881Sat (uC - kBias, 1.02f * bPlus, 1.42f * bPlus);
+            iP = Tweed5E3Math::ts5881Sat (uP - kBias, 1.06f * bPlus, 1.46f * bPlus);
+            iC = Tweed5E3Math::ts5881Sat (uC - kBias, 1.04f * bPlus, 1.44f * bPlus);
         }
         else
         {
-            iP = Tweed5E3Math::rca6v6Sat (uP - kBias, 0.84f * bPlus, 1.30f * bPlus);
-            iC = Tweed5E3Math::rca6v6Sat (uC - kBias, 0.82f * bPlus, 1.28f * bPlus);
+            iP = Tweed5E3Math::rca6v6Sat (uP - kBias, 0.86f * bPlus, 1.32f * bPlus);
+            iC = Tweed5E3Math::rca6v6Sat (uC - kBias, 0.84f * bPlus, 1.30f * bPlus);
         }
 
         // Push-Pull differential primary
         float y = 0.5f * (iP - iC);
-        y = dcHp.processHP (y, is5881BigIron ? 34.0f : 44.0f, fs);
+        y = dcHp.processHP (y, is5881BigIron ? 34.0f : 42.0f, fs);
 
         // Paper-Layer Output Transformer Character:
-        //   5E3 ClassicTone Paper OT: smaller ~14W core saturates earlier below 165 Hz, silky ~8.8 kHz rolloff
+        //   5E3 ClassicTone Paper OT: smaller ~14W core saturates earlier below 165 Hz, silky ~8.9 kHz rolloff
         //   5E7 ClassicTone/Heyboer Paper OT: bigger ~28W core stays tight down to 118 Hz, open ~10.2 kHz top
         const float otBassFc   = is5881BigIron ? 118.0f : 165.0f;
-        const float otCoreCeil = is5881BigIron ? 0.98f  : 0.72f;
-        const float otTopFc    = is5881BigIron ? 10200.0f : 8800.0f;
+        const float otCoreCeil = is5881BigIron ? 0.98f  : 0.74f;
+        const float otTopFc    = is5881BigIron ? 10200.0f : 8900.0f;
 
         const float lowFlux = otBassLp.processLP (y, otBassFc, fs);
         const float highPart = y - lowFlux;
@@ -310,16 +307,16 @@ public:
         float yOt = satLow + highPart;
 
         if (is5881BigIron)
-            yOt = otMidShelf.processLowShelf (yOt, 340.0f, 1.4f, fs); // Creamy 5881/5E7 lower-mid body
+            yOt = otMidShelf.processLowShelf (yOt, 340.0f, 1.4f, fs);
         else
-            yOt = clearGlassShelf.processHighShelf (yOt, 2400.0f, 1.1f, fs); // RCA Clear-Glass crispness
+            yOt = clearGlassShelf.processHighShelf (yOt, 2400.0f, 1.1f, fs);
 
         yOt = otTopLp.processLP (yOt, otTopFc, fs);
 
-        // Subtle electrical Jensen/Celestion voice-coil resonance (~105 Hz, NOT a cab IR)
+        // Subtle electrical speaker voice-coil resonance (~105 Hz, NOT a cab IR)
         const float resLp = spkLp1.processLP (yOt, 132.0f, fs);
         const float resBp = resLp - spkLp2.processLP (resLp, 78.0f, fs);
-        return yOt + 0.13f * resBp;
+        return yOt + 0.14f * resBp;
     }
 
     inline float getLastSagFraction() const noexcept { return lastSagFraction; }
@@ -370,7 +367,7 @@ public:
     }
 
     // channelMode: 0 = BRIGHT, 1 = INST, 2 = JUMPED (both channels driven in parallel!)
-    // isV1_12AX7:  false = 12AY7 (authentic vintage headroom), true = 12AX7 (hotter, earlier tweed roar)
+    // isV1_12AX7:  false = 12AY7 (authentic vintage 5E3), true = 12AX7 (hotter, earlier roar)
     // is5881BigIron: false = RCA Clear-Glass 6V6GT + 5E3 OT, true = USA Tung-Sol 5881 + 5E7 OT
     // rectMode: 0 = 5Y3GT, 1 = GZ34, 2 = SS
     inline float processSample (float input,
@@ -384,54 +381,72 @@ public:
                                 int rectMode) noexcept
     {
         const float inPad = isHiInput ? 1.0f : 0.50f;
-        float x = input * 1.90f * inPad;
+        float x = input * 2.00f * inPad;
         x = inHp.processHP (x, 28.0f, fs);
         x = inLp.processLP (x, isHiInput ? 18000.0f : 13500.0f, fs);
 
-        // V1a (Bright) and V1b (Instrument/Normal) dual-triode preamp
-        const float v1Gain = isV1_12AX7 ? 3.55f : 2.35f;
+        // 1. V1a (Bright) and V1b (Instrument) dual-triode preamp
+        const float v1Gain = isV1_12AX7 ? 4.85f : 3.25f;
 
         const float inBright = (channelMode == 0 || channelMode == 2) ? x : 0.0f;
         const float inInst   = (channelMode == 1 || channelMode == 2) ? x : 0.0f;
 
-        const float yB = v1Bright.process (inBright, v1Gain, 45.0f, 15500.0f);
-        const float yI = v1Inst.process   (inInst,   v1Gain, 32.0f, 12000.0f);
+        const float vB = v1Bright.process (inBright, v1Gain, 42.0f, 15800.0f);
+        const float vI = v1Inst.process   (inInst,   v1Gain, 32.0f, 12500.0f);
 
-        // Authentic 5E3 Interactive Dual-Volume Passive Mixing Network!
-        // Turning up the unused volume pot reduces shunting to ground and thickens the active channel!
-        const float bTaper = 0.02f + std::pow (brightVol01, 2.35f) * 1.65f;
-        const float iTaper = 0.02f + std::pow (instVol01,   2.35f) * 1.65f;
+        // 2. EXACT 1957-59 5E3 Interactive Dual-Volume Nodal Mixer (Thevenin Equivalent)!
+        //    V1 plates feed the WIPERS of the 1M 10%-audio-taper pots; the TOP lugs tie directly together.
+        //    - Unused channel LOW (1-3): Rth ~ 1000 kOhm -> ZERO shunting -> FULL ROARING GAIN!
+        //    - Unused channel HIGH (10-12): Rth drops to ~28-38 kOhm -> shunts shared node ->
+        //      dramatic gain drop into the famous compressed "interactive 5E3 clean"!
+        constexpr float kRp = 1000.0f; // 1 MOhm pot (in kOhms)
+        constexpr float kRl = 680.0f;  // Effective downstream load (Tone + V2a grid, in kOhms)
+        const float kRs = isV1_12AX7 ? 38.0f : 28.0f; // V1 plate AC source impedance (kOhms)
 
-        // Interactive loading boost: when the other channel's pot is turned up past ~6,
-        // its wiper impedance rises so it stops shunting the active channel -> classic 5E3 mid-thicken!
-        const float instLoadsBright = 0.78f + 0.34f * std::pow (instVol01,   1.6f);
-        const float brightLoadsInst = 0.78f + 0.34f * std::pow (brightVol01, 1.6f);
+        // Authentic vintage 10%-log audio taper (Vol 1 -> 0, Vol 3 -> ~0.009, Vol 6.5 -> ~0.14, Vol 12 -> 1.0)
+        const float alphaB = std::pow (std::clamp (brightVol01, 0.0f, 1.0f), 2.85f);
+        const float alphaI = std::pow (std::clamp (instVol01,   0.0f, 1.0f), 2.85f);
 
-        // Bright channel carries the classic 500pF bright cap across the volume pot
-        const float brightSparkle = (1.0f - brightVol01) * 0.14f * brightCapHp.processHP (yB, 2500.0f, fs);
-        const float sigB = (yB * bTaper + brightSparkle) * instLoadsBright;
-        const float sigI = (yI * iTaper) * brightLoadsInst;
+        const float r1B = (1.0f - alphaB) * kRp;
+        const float r2B = alphaB * kRp;
+        const float r1I = (1.0f - alphaI) * kRp;
+        const float r2I = alphaI * kRp;
 
-        // In JUMPED mode, both channels sum in phase with a subtle natural 0.85x parallel headroom balance
-        float yMix = (channelMode == 2) ? ((sigB + sigI) * 0.85f) : (sigB + sigI);
+        // Thevenin voltage & resistance of each channel seen from the shared top-lug node
+        const float vThB = vB * (r2B / (kRs + r2B));
+        const float rThB = r1B + (kRs * r2B) / (kRs + r2B);
 
-        // Classic 5E3 Passive Tone (1.0..11.5) with smooth No-Load Direct Bypass (11.5..12.0)
+        const float vThI = vI * (r2I / (kRs + r2I));
+        const float rThI = r1I + (kRs * r2I) / (kRs + r2I);
+
+        const float gB = 1.0f / std::max (rThB, 1.0f);
+        const float gI = 1.0f / std::max (rThI, 1.0f);
+        const float gL = 1.0f / kRl;
+
+        float yMix = (vThB * gB + vThI * gI) / (gB + gI + gL);
+
+        // Authentic 500pF bright cap across Bright pot's top-to-wiper (r1B)
+        const float nodeLoadFactor = (1.0f / (gB + gI + gL)) / 320.0f;
+        const float brightCapAmt = (1.0f - alphaB) * std::sqrt (alphaB) * 0.22f * std::min (nodeLoadFactor, 1.1f);
+        yMix += brightCapAmt * brightCapHp.processHP (vB, 2400.0f, fs);
+
+        // 3. Classic 5E3 Passive Tone (1.0..11.5) with smooth No-Load Direct Bypass (11.5..12.0)
         const float toneVal = 1.0f + tone01 * 11.0f;
         const float noLoadMix = std::clamp ((toneVal - 11.5f) * 2.0f, 0.0f, 1.0f);
-        const float toneFc = 620.0f * std::pow (19.0f, std::min (tone01, 0.96f));
-        float yToneNorm = toneLp.processLP (yMix, toneFc, fs) * 0.76f;
-        const float yNoLoad = noLoadBite.processHighShelf (yMix, 1500.0f, 1.8f, fs) * 1.18f;
-        const float yTone = yToneNorm * (1.0f - noLoadMix) + yNoLoad * noLoadMix;
+        const float toneFc = 650.0f * std::pow (22.0f, std::min (tone01, 0.96f));
+        const float yToneNorm = toneLp.processLP (yMix, toneFc, fs) * 1.02f;
+        const float yNoLoad   = noLoadBite.processHighShelf (yMix, 1450.0f, 2.0f, fs) * 1.24f;
+        const float yTone     = yToneNorm * (1.0f - noLoadMix) + yNoLoad * noLoadMix;
 
-        // V2a Recovery Triode (12AX7) driving the Cathodyne PI
-        const float yV2a = v2a.process (yTone, 2.65f, 36.0f, 13800.0f);
+        // 4. V2a Recovery Triode (12AX7, direct-coupled to Cathodyne PI)
+        const float yV2a = v2a.process (yTone, 3.85f, 34.0f, 14200.0f);
 
-        // V2b Cathodyne (Split-Load) Phase Inverter
+        // 5. V2b Cathodyne (Split-Load) Phase Inverter
         float pOut = 0.0f;
         float cOut = 0.0f;
         pi.process (yV2a, pOut, cOut);
 
-        // Push-Pull 6V6GT + 5E3 OT  OR  USA Tung-Sol 5881 + 5E7 OT
+        // 6. Push-Pull 6V6GT + 5E3 OT  OR  USA Tung-Sol 5881 + 5E7 OT
         const float yPwr = power.process (pOut, cOut, is5881BigIron, rectMode);
         return yPwr * 0.44f;
     }

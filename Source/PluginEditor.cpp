@@ -140,7 +140,7 @@ Barlo5E3CustomAudioProcessorEditor::Barlo5E3CustomAudioProcessorEditor (Barlo5E3
 
     configureChickenHead (brightVolKnob, 7.0, "");
     brightVolKnob.getProperties().set ("isAmp12", true);
-    configureChickenHead (instVolKnob, 6.0, "");
+    configureChickenHead (instVolKnob, 2.0, "");
     instVolKnob.getProperties().set ("isAmp12", true);
     configureChickenHead (toneKnob, 8.0, "");
     toneKnob.getProperties().set ("isAmp12", true);
@@ -529,7 +529,7 @@ void Barlo5E3CustomAudioProcessorEditor::paint (juce::Graphics& g)
 
     g.setColour (juce::Colour (0xfff6e2b8));
     g.setFont (juce::Font (juce::FontOptions (16.5f, juce::Font::bold)));
-    g.drawText ("DR. BARLO  5E3 DELUXE CUSTOM", 30, 16, 290, 40, juce::Justification::centredLeft);
+    g.drawText ("DR. BARLO  5E3 DELUXE v1.1", 30, 16, 290, 40, juce::Justification::centredLeft);
 
     g.setColour (juce::Colour (0xffc2ab84));
     g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));

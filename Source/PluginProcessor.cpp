@@ -52,7 +52,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Barlo5E3CustomAudioProcessor
         juce::ParameterID ("brightVol", 1), "Bright Volume", ampRange, 7.0f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID ("instVol", 1), "Inst Volume", ampRange, 6.0f));
+        juce::ParameterID ("instVol", 1), "Inst Volume", ampRange, 2.0f));
 
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID ("tone", 1), "Tone", ampRange, 8.0f));
